@@ -15,15 +15,16 @@ https://app.t3.codes/new?prompt=Rate%20my%20swearing
 https://app.t3.codes/new?prompt=Fix%20the%20build&repo=owner/name&provider=codex&model=gpt-5.5
 https://app.t3.codes/new?prompt=Fix%20the%20build&repo=bitbucket.org/workspace/repo
 https://app.t3.codes/new?pr=owner/name/123&prompt=Fix%20the%20failing%20check
+https://app.t3.codes/new?pr=bitbucket.org/workspace/repo/123&prompt=Fix%20the%20failing%20check
 ```
 
-| Parameter  | Description                                                                                   |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| `prompt`   | Draft text (up to 8,000 characters). Required unless `pr` is set.                             |
-| `repo`     | GitHub (`owner/name` or URL) or Bitbucket repository (`bitbucket.org/workspace/repo` or URL). |
-| `provider` | Provider ID (e.g. `codex`, `claude`).                                                         |
-| `model`    | Model ID or name for that provider.                                                           |
-| `pr`       | GitHub pull request (`owner/name/123` or URL).                                                |
+| Parameter  | Description                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------- |
+| `prompt`   | Draft text (up to 8,000 characters). Required unless `pr` is set.                                       |
+| `repo`     | GitHub (`owner/name` or URL) or Bitbucket repository (`bitbucket.org/workspace/repo` or URL).           |
+| `provider` | Provider ID (e.g. `codex`, `claude`).                                                                   |
+| `model`    | Model ID or name for that provider.                                                                     |
+| `pr`       | GitHub (`owner/name/123` or URL) or Bitbucket pull request (`bitbucket.org/workspace/repo/123` or URL). |
 
 ## How links open
 

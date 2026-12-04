@@ -6,6 +6,7 @@ import {
   parseNewThreadLink,
   parseThreadLinkPrompt,
   promptLinkAppPath,
+  promptLinkPullRequestUrl,
   promptLinkRepositoryCloneUrl,
   promptLinkDeepLink,
   sanitizeLinkedPrompt,
@@ -101,6 +102,31 @@ describe("parseNewThreadLink", () => {
           prompt: null,
         },
       });
+    }
+  });
+
+  it("reads a Bitbucket pull request by its URL or host path", () => {
+    const pullRequest = { host: "bitbucket.org", owner: "my_team", name: "my-repo", number: 42 };
+    for (const pr of [
+      "https://bitbucket.org/my_team/my-repo/pull-requests/42/diff",
+      "bitbucket.org/my_team/my-repo/pull-requests/42",
+      "bitbucket.org/my_team/my-repo/42",
+      "bitbucket.org/my_team/my-repo#42",
+    ]) {
+      expect(parseNewThreadLink(new URLSearchParams({ pr }).toString())).toEqual({
+        ok: true,
+        value: { kind: "pull-request", pullRequest, prompt: null },
+      });
+    }
+    expect(promptLinkPullRequestUrl(pullRequest)).toBe(
+      "https://bitbucket.org/my_team/my-repo/pull-requests/42",
+    );
+    // Each host's pull request path only names a pull request on that host.
+    for (const pr of [
+      "https://bitbucket.org/my_team/my-repo/pull/42",
+      "https://github.com/pingdotgg/t3code/pull-requests/42",
+    ]) {
+      expect(parseNewThreadLink(new URLSearchParams({ pr }).toString()).ok).toBe(false);
     }
   });
 

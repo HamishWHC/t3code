@@ -12,7 +12,6 @@ export interface PromptLinkRepository {
 }
 
 export interface PromptLinkPullRequest extends PromptLinkRepository {
-  readonly host: "github.com";
   readonly number: number;
 }
 
@@ -115,22 +114,38 @@ const promptLinkRepositoryParam = (repository: PromptLinkRepository) =>
     ? promptLinkRepositoryName(repository)
     : `${repository.host}/${promptLinkRepositoryName(repository)}`;
 
+const PULL_REQUEST_PATH: Record<PromptLinkRepositoryHost, string> = {
+  "github.com": "pull",
+  "bitbucket.org": "pull-requests",
+};
+
+const PULL_REQUEST_URL =
+  /^(?:https?:\/\/)?(?:www\.)?(github\.com|bitbucket\.org)\/([^/?#]+)\/([^/?#]+)\/(pull|pull-requests)\/(\d+)(?:[/?#].*)?$/i;
+const PULL_REQUEST_SHORT = /^(?:(bitbucket\.org)\/)?([^/\s#]+)\/([^/\s#]+)(?:\/|#)(\d+)$/i;
+
+const hostOf = (value: string | undefined) =>
+  (value?.toLowerCase() ?? "github.com") as PromptLinkRepositoryHost;
+
+/** `owner/name/123` is GitHub; a Bitbucket pull request needs its host, as in a repository. */
 function parsePromptLinkPullRequest(value: string): PromptLinkPullRequest | null {
   const trimmed = value.trim();
-  const match =
-    /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+)\/([^/?#]+)\/pull\/(\d+)(?:[/?#].*)?$/i.exec(
-      trimmed,
-    ) ?? /^([^/\s#]+)\/([^/\s#]+)(?:\/|#)(\d+)$/.exec(trimmed);
-  if (!match?.[1] || !match[2] || !match[3]) return null;
-  const repository = repositoryOf("github.com", match[1], match[2]);
-  const number = Number(match[3]);
-  return repository && Number.isSafeInteger(number) && number > 0
-    ? { ...repository, number }
+  const url = PULL_REQUEST_URL.exec(trimmed);
+  // Each host has its own path; GitHub's `/pull/` on Bitbucket names nothing.
+  if (url && url[4]?.toLowerCase() !== PULL_REQUEST_PATH[hostOf(url[1])]) return null;
+  const [, host, owner, name, number] = url
+    ? [url[0], url[1], url[2], url[3], url[5]]
+    : (PULL_REQUEST_SHORT.exec(trimmed) ?? []);
+  if (!owner || !name || !number) return null;
+  const repository = repositoryOf(hostOf(host), owner, name);
+  const count = Number(number);
+  return repository && Number.isSafeInteger(count) && count > 0
+    ? { ...repository, number: count }
     : null;
 }
 
 export function promptLinkPullRequestUrl(pullRequest: PromptLinkPullRequest): string {
-  return `https://github.com/${pullRequest.owner}/${pullRequest.name}/pull/${pullRequest.number}`;
+  const { host, number } = pullRequest;
+  return `https://${host}/${promptLinkRepositoryName(pullRequest)}/${PULL_REQUEST_PATH[host]}/${number}`;
 }
 
 export type PromptLinkError =

@@ -98,6 +98,29 @@ describe("findPromptLinkPullRequestThread", () => {
     );
     expect(found?.id).toBe("parent");
   });
+
+  it("matches a Bitbucket pull request only on Bitbucket", () => {
+    const link = (host: string): ThreadPullRequestLink => ({
+      host,
+      repository: "acme/web",
+      number: 7,
+      url: `https://${host}/acme/web/pull-requests/7`,
+      source: "manual",
+      linkedAt: "2026-01-01T00:00:00.000Z",
+      snapshot: null,
+      stack: null,
+    });
+    const threads = [
+      { id: "github", updatedAt: "2026-01-02T00:00:00.000Z", pullRequests: [link("github.com")] },
+      {
+        id: "bitbucket",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        pullRequests: [link("bitbucket.org")],
+      },
+    ];
+    const pullRequest = { host: "bitbucket.org", owner: "acme", name: "web", number: 7 } as const;
+    expect(findPromptLinkPullRequestThread(threads, pullRequest)?.id).toBe("bitbucket");
+  });
 });
 
 describe("pickPromptLinkPullRequestThread", () => {
