@@ -18,9 +18,12 @@ import {
   visibleThreadPullRequests,
 } from "./threadPullRequests.ts";
 
-// A link's `owner/name` is GitHub's. GitCafe syncs a repository two-way with GitHub under the
-// same path, so a checkout cloned from git.cafe counts as the linked repository.
-const PROMPT_LINK_REPOSITORY_HOSTS = ["github.com", "git.cafe", "staging.git.cafe"];
+// GitCafe syncs a repository two-way with GitHub under the same path, so a checkout cloned
+// from git.cafe counts as the linked GitHub repository.
+const PROMPT_LINK_REPOSITORY_HOSTS: Record<PromptLinkRepository["host"], readonly string[]> = {
+  "github.com": ["github.com", "git.cafe", "staging.git.cafe"],
+  "bitbucket.org": ["bitbucket.org"],
+};
 
 /**
  * The repository's projects in the order given. Callers pass projects most recently active
@@ -30,7 +33,9 @@ export function findPromptLinkProjects<
   P extends { readonly repositoryIdentity?: RepositoryIdentity | null | undefined },
 >(projects: ReadonlyArray<P>, repository: PromptLinkRepository): P[] {
   const path = `${repository.owner}/${repository.name}`.toLowerCase();
-  const keys = new Set(PROMPT_LINK_REPOSITORY_HOSTS.map((host) => `${host}/${path}`));
+  const keys = new Set(
+    PROMPT_LINK_REPOSITORY_HOSTS[repository.host].map((host) => `${host}/${path}`),
+  );
   return projects.filter(
     (project) =>
       project.repositoryIdentity != null &&
@@ -47,7 +52,7 @@ export function findPromptLinkPullRequestThread<
   },
 >(threads: ReadonlyArray<T>, pullRequest: PromptLinkPullRequest): T | undefined {
   const key = threadPullRequestKeyOf({
-    host: "github.com",
+    host: pullRequest.host,
     repository: `${pullRequest.owner}/${pullRequest.name}`,
     number: pullRequest.number,
   });

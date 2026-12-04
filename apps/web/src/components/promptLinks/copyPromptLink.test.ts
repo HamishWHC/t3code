@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
 
-import { composerPromptLink, promptLinkFor } from "./copyPromptLink";
+import { composerPromptLink, promptLinkFor, promptLinkRepositoryOf } from "./copyPromptLink";
 
 describe("composerPromptLink", () => {
   it("shares a draft's context chips as their labels, as a sent message's link does", () => {
@@ -48,5 +48,32 @@ describe("promptLinkFor", () => {
       ok: true,
       value: { prompt: { text: "Fix the bug", hiddenCharacters: 1 } },
     });
+  });
+});
+
+describe("promptLinkRepositoryOf", () => {
+  const project = (canonicalKey: string) => ({
+    repositoryIdentity: {
+      canonicalKey,
+      locator: {
+        source: "git-remote" as const,
+        remoteName: "origin",
+        remoteUrl: `https://${canonicalKey}`,
+      },
+    },
+  });
+
+  it("names GitHub and Bitbucket repositories, and no other host", () => {
+    expect(promptLinkRepositoryOf(project("github.com/acme/web"))).toEqual({
+      host: "github.com",
+      owner: "acme",
+      name: "web",
+    });
+    expect(promptLinkRepositoryOf(project("bitbucket.org/acme/web"))).toEqual({
+      host: "bitbucket.org",
+      owner: "acme",
+      name: "web",
+    });
+    expect(promptLinkRepositoryOf(project("gitlab.com/acme/web"))).toBeNull();
   });
 });

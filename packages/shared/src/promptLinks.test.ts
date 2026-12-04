@@ -6,6 +6,7 @@ import {
   parseNewThreadLink,
   parseThreadLinkPrompt,
   promptLinkAppPath,
+  promptLinkRepositoryCloneUrl,
   promptLinkDeepLink,
   sanitizeLinkedPrompt,
   withoutPromptLinkParams,
@@ -48,7 +49,7 @@ describe("parseNewThreadLink", () => {
       value: {
         kind: "new",
         prompt: { text: "Rate me", hiddenCharacters: 0 },
-        repository: { owner: "pingdotgg", name: "t3code" },
+        repository: { host: "github.com", owner: "pingdotgg", name: "t3code" },
         provider: "codex",
         model: "gpt-5",
       },
@@ -60,10 +61,30 @@ describe("parseNewThreadLink", () => {
     ]) {
       const link = parseNewThreadLink(new URLSearchParams({ prompt: "x", repo }).toString());
       expect(link.ok && link.value.kind === "new" && link.value.repository).toEqual({
+        host: "github.com",
         owner: "octocat",
         name: "Hello-World",
       });
     }
+  });
+
+  it("reads a Bitbucket repository by its URL or host path", () => {
+    for (const repo of [
+      "https://bitbucket.org/my_team/my-repo.git",
+      "https://bitbucket.org/my_team/my-repo/",
+      "bitbucket.org/my_team/my-repo",
+    ]) {
+      const link = parseNewThreadLink(new URLSearchParams({ prompt: "x", repo }).toString());
+      expect(link.ok && link.value.kind === "new" && link.value.repository).toEqual({
+        host: "bitbucket.org",
+        owner: "my_team",
+        name: "my-repo",
+      });
+    }
+    const sourceLink = "https://bitbucket.org/my_team/my-repo/src/main/";
+    expect(
+      parseNewThreadLink(new URLSearchParams({ prompt: "x", repo: sourceLink }).toString()).ok,
+    ).toBe(false);
   });
 
   it("reads a pull request link, whose prompt is optional", () => {
@@ -76,7 +97,7 @@ describe("parseNewThreadLink", () => {
         ok: true,
         value: {
           kind: "pull-request",
-          pullRequest: { owner: "pingdotgg", name: "t3code", number: 42 },
+          pullRequest: { host: "github.com", owner: "pingdotgg", name: "t3code", number: 42 },
           prompt: null,
         },
       });
@@ -111,7 +132,7 @@ describe("link round trips", () => {
   it("builds a link that parses back to the same prompt", () => {
     const link = buildNewThreadLink({
       prompt: "Swear count & rating?",
-      repository: { owner: "pingdotgg", name: "t3code" },
+      repository: { host: "github.com", owner: "pingdotgg", name: "t3code" },
       provider: "claudeAgent",
       model: "opus",
     });
@@ -120,6 +141,17 @@ describe("link round trips", () => {
     const parsed = parseNewThreadLink(new URL(link).search);
     expect(parsed.ok && parsed.value.kind === "new" && parsed.value.prompt.text).toBe(
       "Swear count & rating?",
+    );
+  });
+
+  it("keeps a Bitbucket repository's host through a built link", () => {
+    const repository = { host: "bitbucket.org", owner: "my_team", name: "my-repo" } as const;
+    const link = buildNewThreadLink({ prompt: "x", repository });
+    expect(new URL(link).searchParams.get("repo")).toBe("bitbucket.org/my_team/my-repo");
+    const parsed = parseNewThreadLink(new URL(link).search);
+    expect(parsed.ok && parsed.value.kind === "new" && parsed.value.repository).toEqual(repository);
+    expect(promptLinkRepositoryCloneUrl(repository)).toBe(
+      "https://bitbucket.org/my_team/my-repo.git",
     );
   });
 

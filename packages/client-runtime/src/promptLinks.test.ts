@@ -36,7 +36,9 @@ describe("findPromptLinkProjects", () => {
       { id: "older", repositoryIdentity: identity("github.com/pingdotgg/t3code") },
     ];
     const ids = (owner: string, name: string) =>
-      findPromptLinkProjects(projects, { owner, name }).map((project) => project.id);
+      findPromptLinkProjects(projects, { host: "github.com", owner, name }).map(
+        (project) => project.id,
+      );
     expect(ids("pingdotgg", "t3code")).toEqual(["recent", "older"]);
     expect(ids("me", "t3code")).toEqual(["fork"]);
     expect(ids("gitlab", "x")).toEqual([]);
@@ -48,11 +50,23 @@ describe("findPromptLinkProjects", () => {
       { id: "staging", repositoryIdentity: identity("staging.git.cafe/pingdotgg/t3code") },
       { id: "gitlab", repositoryIdentity: identity("gitlab.com/pingdotgg/t3code") },
     ];
+    const repository = { host: "github.com", owner: "pingdotgg", name: "t3code" } as const;
+    expect(findPromptLinkProjects(projects, repository).map((project) => project.id)).toEqual([
+      "gitcafe",
+      "staging",
+    ]);
+  });
+
+  it("matches a Bitbucket repository only on Bitbucket", () => {
+    const projects = [
+      { id: "github", repositoryIdentity: identity("github.com/acme/web") },
+      { id: "bitbucket", repositoryIdentity: identity("bitbucket.org/acme/web") },
+    ];
     expect(
-      findPromptLinkProjects(projects, { owner: "pingdotgg", name: "t3code" }).map(
+      findPromptLinkProjects(projects, { host: "bitbucket.org", owner: "acme", name: "web" }).map(
         (project) => project.id,
       ),
-    ).toEqual(["gitcafe", "staging"]);
+    ).toEqual(["bitbucket"]);
   });
 });
 
@@ -80,7 +94,7 @@ describe("findPromptLinkPullRequestThread", () => {
         thread("parent", "2026-01-02T00:00:00.000Z", false),
         thread("side-chat", "2026-01-03T00:00:00.000Z", true),
       ],
-      { owner: "acme", name: "web", number: 7 },
+      { host: "github.com", owner: "acme", name: "web", number: 7 },
     );
     expect(found?.id).toBe("parent");
   });

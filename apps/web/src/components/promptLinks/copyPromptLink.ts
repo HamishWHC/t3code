@@ -47,8 +47,8 @@ export function promptLinkRepositoryOf(
   const identity = project?.repositoryIdentity;
   if (identity == null) return null;
   const key = repositoryGroupingKeyOf(identity);
-  return key.startsWith("github.com/")
-    ? parsePromptLinkRepository(key.slice("github.com/".length))
+  return key.startsWith("github.com/") || key.startsWith("bitbucket.org/")
+    ? parsePromptLinkRepository(key)
     : null;
 }
 

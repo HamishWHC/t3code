@@ -3,12 +3,16 @@ import { parseUrl } from "./url.ts";
 
 export const PROMPT_LINK_MAX_PROMPT_LENGTH = 8_000;
 
+export type PromptLinkRepositoryHost = "github.com" | "bitbucket.org";
+
 export interface PromptLinkRepository {
+  readonly host: PromptLinkRepositoryHost;
   readonly owner: string;
   readonly name: string;
 }
 
 export interface PromptLinkPullRequest extends PromptLinkRepository {
+  readonly host: "github.com";
   readonly number: number;
 }
 
@@ -67,24 +71,49 @@ export function sanitizeLinkedPrompt(raw: string): LinkedPrompt {
   return { text: text.trim(), hiddenCharacters };
 }
 
-const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const OWNER: Record<PromptLinkRepositoryHost, RegExp> = {
+  "github.com": /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/,
+  // Bitbucket workspace slugs also allow underscores.
+  "bitbucket.org": /^[A-Za-z0-9](?:[A-Za-z0-9_-]{0,61})$/,
+};
 const NAME = /^[A-Za-z0-9._-]{1,100}$/;
 
-function repositoryOf(owner: string, name: string): PromptLinkRepository | null {
+function repositoryOf<Host extends PromptLinkRepositoryHost>(
+  host: Host,
+  owner: string,
+  name: string,
+): (PromptLinkRepository & { readonly host: Host }) | null {
   const trimmedName = name.replace(/\.git$/i, "");
-  if (!OWNER.test(owner) || !NAME.test(trimmedName) || /^\.+$/.test(trimmedName)) return null;
-  return { owner, name: trimmedName };
+  if (!OWNER[host].test(owner) || !NAME.test(trimmedName) || /^\.+$/.test(trimmedName)) {
+    return null;
+  }
+  return { host, owner, name: trimmedName };
 }
 
+const REPOSITORY_URL =
+  /^(?:https?:\/\/)?(?:www\.)?(github\.com|bitbucket\.org)\/([^/?#]+)\/([^/?#]+)\/?(?:[?#].*)?$/i;
+
+/** `owner/name` is GitHub; Bitbucket needs its host, as a URL or `bitbucket.org/workspace/repo`. */
 export function parsePromptLinkRepository(value: string): PromptLinkRepository | null {
   const trimmed = value.trim();
-  const url = /^https?:\/\/(?:www\.)?github\.com\/([^/?#]+)\/([^/?#]+)\/?(?:[?#].*)?$/i.exec(
-    trimmed,
-  );
+  const url = REPOSITORY_URL.exec(trimmed);
+  if (url?.[1] && url[2] && url[3]) {
+    return repositoryOf(url[1].toLowerCase() as PromptLinkRepositoryHost, url[2], url[3]);
+  }
   const short = /^([^/\s]+)\/([^/\s]+)$/.exec(trimmed);
-  const match = url ?? short;
-  return match?.[1] && match[2] ? repositoryOf(match[1], match[2]) : null;
+  return short?.[1] && short[2] ? repositoryOf("github.com", short[1], short[2]) : null;
 }
+
+export const promptLinkRepositoryName = (repository: PromptLinkRepository) =>
+  `${repository.owner}/${repository.name}`;
+
+export const promptLinkRepositoryCloneUrl = (repository: PromptLinkRepository) =>
+  `https://${repository.host}/${promptLinkRepositoryName(repository)}.git`;
+
+const promptLinkRepositoryParam = (repository: PromptLinkRepository) =>
+  repository.host === "github.com"
+    ? promptLinkRepositoryName(repository)
+    : `${repository.host}/${promptLinkRepositoryName(repository)}`;
 
 function parsePromptLinkPullRequest(value: string): PromptLinkPullRequest | null {
   const trimmed = value.trim();
@@ -93,7 +122,7 @@ function parsePromptLinkPullRequest(value: string): PromptLinkPullRequest | null
       trimmed,
     ) ?? /^([^/\s#]+)\/([^/\s#]+)(?:\/|#)(\d+)$/.exec(trimmed);
   if (!match?.[1] || !match[2] || !match[3]) return null;
-  const repository = repositoryOf(match[1], match[2]);
+  const repository = repositoryOf("github.com", match[1], match[2]);
   const number = Number(match[3]);
   return repository && Number.isSafeInteger(number) && number > 0
     ? { ...repository, number }
@@ -201,7 +230,7 @@ export function buildNewThreadLink(input: {
   const url = new URL("/new", input.origin ?? DEFAULT_HOSTED_APP_URL);
   url.searchParams.set("prompt", input.prompt);
   if (input.repository) {
-    url.searchParams.set("repo", `${input.repository.owner}/${input.repository.name}`);
+    url.searchParams.set("repo", promptLinkRepositoryParam(input.repository));
   }
   if (input.provider) url.searchParams.set("provider", input.provider);
   if (input.provider && input.model) url.searchParams.set("model", input.model);
