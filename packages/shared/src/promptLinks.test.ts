@@ -106,7 +106,12 @@ describe("parseNewThreadLink", () => {
   });
 
   it("reads a Bitbucket pull request by its URL or host path", () => {
-    const pullRequest = { host: "bitbucket.org", owner: "my_team", name: "my-repo", number: 42 };
+    const pullRequest = {
+      host: "bitbucket.org",
+      owner: "my_team",
+      name: "my-repo",
+      number: 42,
+    } as const;
     for (const pr of [
       "https://bitbucket.org/my_team/my-repo/pull-requests/42/diff",
       "bitbucket.org/my_team/my-repo/pull-requests/42",
